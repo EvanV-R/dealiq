@@ -145,6 +145,7 @@
       </form>
 
       <p id="lookup-result" role="status"></p>
+      <div id="rent-evidence" role="status" style="white-space: pre-line;"></div>
     </section>
 
     <div class="grid">
@@ -339,6 +340,7 @@
     function clearLookup() {
       lookupVersion++;
       el("lookup-result").textContent = "";
+      el("rent-evidence").textContent = "";
       el("lookup-button").disabled = false;
     }
 
@@ -356,6 +358,7 @@
       }
 
       const thisLookup = ++lookupVersion;
+      showRentEvidence(address, thisLookup);
       el("lookup-button").disabled = true;
       result.textContent = "Looking up the address with Census Geocoder…";
 
@@ -510,6 +513,60 @@
     });
 
     loadSample();
+    async function showRentEvidence(address, requestVersion) {
+  const panel = el("rent-evidence");
+  panel.textContent = "Looking up RentCast estimates and nearby listings…";
+
+  try {
+    const query = new URLSearchParams({ address });
+    const response = await fetch("/api/rent?" + query, {
+      signal: AbortSignal.timeout(16000)
+    });
+
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error("Open the latest Vercel deployment to use RentCast.");
+    }
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || "RentCast lookup failed. Please retry.");
+    }
+
+    if (requestVersion !== lookupVersion) return;
+
+    const estimatedRent = Number.isFinite(data.estimatedRent)
+      ? dollars.format(data.estimatedRent) + " per month"
+      : "Unavailable";
+
+    const lines = [
+      "RentCast estimated rent: " + estimatedRent,
+      "",
+      "Nearby rental listings"
+    ];
+
+    for (const comp of data.comparables) {
+      const price = Number.isFinite(comp.askingRent)
+        ? dollars.format(comp.askingRent) + "/month"
+        : "Asking rent unavailable";
+
+      lines.push(comp.address + " · " + price);
+    }
+
+    if (data.comparables.length === 0) {
+      lines.push("No comparable listings returned.");
+    }
+
+    lines.push("", "Check whether each listing covers one unit or the whole property.");
+    panel.textContent = lines.join("\n");
+  } catch (error) {
+    if (requestVersion === lookupVersion) {
+      panel.textContent = error.name === "TimeoutError"
+        ? "RentCast timed out. Please retry."
+        : error.message || "RentCast is unavailable.";
+    }
+  }
+}
   </script>
 </body>
 </html>
