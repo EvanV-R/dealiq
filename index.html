@@ -1,85 +1,515 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DealIQ | Acquisition workspace</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#152b37;font:16px/1.5 system-ui,sans-serif}header{background:#102c39;color:white;padding:18px max(5vw,24px);display:flex;align-items:center;gap:22px}header strong{font-size:30px;letter-spacing:-2px}header span{color:#80e4ba}small{letter-spacing:.2em}main{max-width:1160px;margin:auto;padding:30px 20px 60px}.top,.grid{display:flex;align-items:center;gap:18px}.top{justify-content:space-between}h1{font:clamp(34px,5vw,58px)/1.1 Georgia,serif;margin:10px 0}h2{font:30px Georgia,serif;margin:0 0 14px}.grid{align-items:stretch}.grid section{flex:1;min-width:0}section{background:white;padding:clamp(16px,3vw,30px);margin:14px 0;border:1px solid #cbd5da;border-radius:12px}p{color:#425b67}button{background:#125948;color:white;border:0;padding:12px 18px;border-radius:7px;font:inherit;cursor:pointer}button:disabled{opacity:.65}input{width:100%;font:inherit;padding:9px;border:1px solid #a9bbc1;border-radius:5px;color:inherit}#fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;font-size:14px;font-weight:600}form>label{margin-bottom:14px}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:12px 3px;border-bottom:1px solid #dde5e7}th:first-child{text-align:left}td:last-child{color:#845013}output{color:#125948}#review,#evidence{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:14px}img{display:block;max-width:100%;margin-top:12px}#shock{accent-color:#125948}@media(max-width:760px){.grid{display:block}.top{align-items:flex-start;flex-direction:column}small{font-size:12px}}
-</style></head><body>
-<header><strong>Deal<span>IQ</span></strong><small>ACQUISITIONS</small></header><main><div class="top"><h1>Investment workspace</h1><button id="sample">Load sample deal</button></div><p id="context">Enter a property or explore the fictional sample deal.</p>
-<div class="grid"><section><h2>Deal assumptions</h2><form id="form"><label>Property address<input id="address" maxlength="200" placeholder="Street, city, state and ZIP"></label><div id="fields"></div></form></section>
-<section><h2>Scenario comparison</h2><p>Year-one performance at your projected rent and under a rental income shock.</p><table><thead><tr><th>Metric</th><th>Base case</th><th>Downside</th></tr></thead><tbody id="results"></tbody></table><h3>Downside rent reduction <output id="shockLabel">10%</output></h3><input id="shock" type="range" min="0" max="50" value="10" aria-label="Downside rent reduction"><p id="insight" aria-live="polite"></p></section></div>
-<section><h2>Investment committee</h2><p>Review the base and downside cases with financial, risk and acquisitions perspectives.</p><label>Personal OpenRouter API key <input type="password" id="key" autocomplete="off" placeholder="Used for this request only"></label><p>Your scenario is sent to OpenRouter when you request a review.</p><button id="memo">Generate AI review</button><div id="review" aria-live="polite"></div></section></main><script>function underwrite(a, rentShock = 0) {
-  const gross = a.rent * 12 * (1 - rentShock / 100);
-  const noi = gross * (1 - a.vacancy / 100) - a.expenses;
-  const loan = a.price * (1 - a.down / 100);
-  const rate = a.rate / 1200;
-  const months = a.term * 12;
-  const payment = rate ? loan * rate / -Math.expm1(-months * Math.log1p(rate)) : loan / months;
-  const cash = noi - payment * 12;
-  return {noi, cash, cap: 100 * noi / a.price, coc: 100 * cash / (a.price * a.down / 100 + a.closing), debt: payment * 12};
-}
-if (typeof module !== 'undefined') module.exports = underwrite;
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DealIQ | Investment Workspace</title>
 
-const el = id => document.getElementById(id);
-const specs = [
-  ['price','Purchase price ($)',1,1e9,650000],['rent','Total monthly rent ($)',0,1e7,5500],
-  ['expenses','Annual operating expenses ($)',0,1e8,19000],['vacancy','Vacancy (%)',0,100,5],
-  ['down','Down payment (%)',0.01,100,25],['rate','Loan interest (%)',0,50,6.5],
-  ['term','Loan term (years)',1,50,30],['closing','Closing costs ($)',0,1e8,15000]
-];
-for (const [key,title,min,max] of specs) {
-  const label = document.createElement('label');
-  label.textContent = title;
-  const field = document.createElement('input');
-  Object.assign(field,{id:key,type:'number',min,max,step:key==='term'?'1':'any',required:true});
-  label.append(field); el('fields').append(label);
-}
-const money = n => n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
-const metrics = [['noi','Net operating income'],['debt','Annual debt service'],['cash','Annual cash flow'],['cap','Cap rate'],['coc','Cash-on-cash']];
-function scenario() {
-  if (!el('form').checkValidity()) return null;
-  const inputs = Object.fromEntries(specs.map(([key]) => [key,el(key).valueAsNumber]));
-  return {inputs,base:underwrite(inputs),downside:underwrite(inputs,+el('shock').value),rentReduction:+el('shock').value};
-}
-let version = 0;
-function update() {
-  version++;
-  el('review').textContent='';
-  el('shockLabel').textContent=el('shock').value+'%';
-  const data=scenario();
-  el('results').replaceChildren();
-  for(const [key,title] of metrics){
-    const row=el('results').insertRow();
-    const label=document.createElement('th'); label.scope='row';label.textContent=title;row.append(label);
-    for(const side of ['base','downside']){
-      row.insertCell().textContent=!data?'—':['cap','coc'].includes(key)?data[side][key].toFixed(2)+'%':money(data[side][key]);
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #eef2f4;
+      color: #152b37;
+      font: 16px/1.5 system-ui, sans-serif;
     }
-  }
-  el('insight').textContent=data?'Annual cash flow falls by '+money(data.base.cash-data.downside.cash)+' in the downside case.':'Enter valid assumptions to calculate both scenarios.';
-}
-let marketVersion=0;
-function clearMarket(){}
-el('address').oninput=clearMarket;
-el('form').onsubmit=e=>e.preventDefault();
-el('form').oninput=()=>{el('context').textContent='Custom underwriting assumptions';update();};
-el('shock').oninput=update;
-el('sample').onclick=()=>{
-  specs.forEach(([key,,,,value])=>el(key).value=value);
-  el('address').value='';el('shock').value=10;clearMarket();
-  el('context').textContent='Sample Boston duplex · fictional underwriting assumptions';
-  update();
-};
-el('memo').onclick=async()=>{
-  const data=scenario();if(!data){el('form').reportValidity();return;}
-  const revision=version;el('memo').disabled=true;el('review').textContent='Preparing committee review…';
-  try{
-    const key=el('key').value.trim();
-    if(!key){el('review').textContent='Enter a personal OpenRouter key to run a live review.';return;}
-    el('key').value='';
-    const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},signal:AbortSignal.timeout(25000),body:JSON.stringify({model:'openai/gpt-4o-mini',max_tokens:350,messages:[{role:'system',content:'Help a real estate student evaluate this rental. Compare the supplied annual cash flows, identify one risk and one diligence question. Use only the supplied figures. Use three brief paragraphs.'},{role:'user',content:JSON.stringify(data)}]})});
-    if(!response.ok)throw Error('Review failed (HTTP '+response.status+'). Check your key and credits, then retry.');
-    const reply=await response.json();
-    const content=reply.choices?.[0]?.message?.content;
-    if(!content)throw Error('Empty response. Please retry.');
-    if(revision===version)el('review').textContent=content;
-  }catch(err){if(revision===version)el('review').textContent=err.message;}
-  finally{el('memo').disabled=false;}
-};
-update();
 
-el('sample').click();</script></body></html>
+    header {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      padding: 18px max(5vw, 24px);
+      background: #102c39;
+      color: white;
+    }
+
+    header strong { font-size: 30px; letter-spacing: -2px; }
+    header span { color: #80e4ba; }
+    header small { letter-spacing: .18em; }
+
+    main {
+      max-width: 1160px;
+      margin: auto;
+      padding: 30px 20px 60px;
+    }
+
+    .top, .grid { display: flex; gap: 18px; }
+    .top { align-items: center; justify-content: space-between; }
+    .grid > section { flex: 1; min-width: 0; }
+
+    h1 {
+      margin: 10px 0;
+      font: clamp(34px, 5vw, 58px)/1.1 Georgia, serif;
+    }
+
+    h2 { margin: 0 0 14px; font: 30px Georgia, serif; }
+    p { color: #425b67; }
+
+    section {
+      margin: 14px 0;
+      padding: clamp(16px, 3vw, 30px);
+      border: 1px solid #cbd5da;
+      border-radius: 12px;
+      background: white;
+    }
+
+    label { display: block; font-size: 14px; font-weight: 600; }
+
+    input {
+      width: 100%;
+      margin-top: 4px;
+      padding: 10px;
+      border: 1px solid #a9bbc1;
+      border-radius: 5px;
+      color: inherit;
+      font: inherit;
+    }
+
+    button {
+      padding: 12px 18px;
+      border: 0;
+      border-radius: 7px;
+      background: #125948;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button:disabled { opacity: .65; cursor: wait; }
+    :focus-visible { outline: 3px solid #2377ab; outline-offset: 3px; }
+
+    #fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .lookup-controls { display: flex; align-items: stretch; gap: 10px; }
+    .lookup-controls input { flex: 1; min-width: 0; margin: 0; }
+    .lookup-controls button { white-space: nowrap; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td { padding: 12px 3px; border-bottom: 1px solid #dde5e7; }
+    th:first-child { text-align: left; }
+    td:last-child { color: #845013; }
+    output { color: #125948; }
+    #shock { accent-color: #125948; }
+    #review, #lookup-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #lookup-result:empty, #review:empty { display: none; }
+
+    @media (max-width: 760px) {
+      .grid { display: block; }
+      .top { flex-direction: column; align-items: flex-start; }
+      .lookup-controls { flex-direction: column; }
+      header small { font-size: 12px; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <strong>Deal<span>IQ</span></strong>
+    <small>ACQUISITIONS</small>
+  </header>
+
+  <main>
+    <div class="top">
+      <h1>Investment workspace</h1>
+      <button id="sample" type="button">Load sample deal</button>
+    </div>
+    <p id="context">Enter a property or explore the fictional sample deal.</p>
+
+    <section aria-labelledby="lookup-heading">
+      <h2 id="lookup-heading">Property lookup</h2>
+
+      <form id="lookup-form">
+        <label for="address">US property address</label>
+        <div class="lookup-controls">
+          <input
+            id="address"
+            type="text"
+            placeholder="1000 Washington St, Boston, MA 02118"
+            minlength="6"
+            maxlength="200"
+            required
+          >
+          <button id="lookup-button" type="submit">Research address</button>
+        </div>
+      </form>
+
+      <p id="lookup-result" role="status"></p>
+    </section>
+
+    <div class="grid">
+      <section>
+        <h2>Deal assumptions</h2>
+        <p>Enter total monthly rent for all units. Annual operating expenses exclude mortgage payments.</p>
+        <form id="assumptions-form">
+          <div id="fields"></div>
+        </form>
+      </section>
+
+      <section>
+        <h2>Scenario comparison</h2>
+        <p>Compare your expected first year with a lower-rent scenario.</p>
+
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Metric</th>
+              <th scope="col">Base case</th>
+              <th scope="col">Downside</th>
+            </tr>
+          </thead>
+          <tbody id="results"></tbody>
+        </table>
+
+        <h3>
+          <label for="shock">Downside rent reduction</label>
+          <output id="shock-label" for="shock">10%</output>
+        </h3>
+        <input id="shock" type="range" min="0" max="50" value="10">
+        <p id="insight" aria-live="polite"></p>
+      </section>
+    </div>
+
+    <section>
+      <h2>Investment committee</h2>
+      <p>Request a review of your cash flow, downside risk, and one question to investigate.</p>
+
+      <label for="key">Personal OpenRouter API key</label>
+      <input
+        id="key"
+        type="password"
+        autocomplete="off"
+        placeholder="Used for this request only"
+      >
+
+      <p>Your scenario is sent to OpenRouter when you request a review.</p>
+      <button id="memo" type="button">Generate AI review</button>
+      <p id="review" role="status"></p>
+    </section>
+  </main>
+
+  <script>
+    const el = id => document.getElementById(id);
+
+    // Each field has an ID, label, minimum, maximum, and sample value.
+    const fields = [
+      ["price", "Purchase price ($)", 1, 1000000000, 650000],
+      ["rent", "Total monthly rent ($)", 0, 10000000, 5500],
+      ["expenses", "Annual operating expenses ($)", 0, 100000000, 19000],
+      ["vacancy", "Vacancy (%)", 0, 100, 5],
+      ["down", "Down payment (%)", 0.01, 100, 25],
+      ["rate", "Loan interest (%)", 0, 50, 6.5],
+      ["term", "Loan term (years)", 1, 50, 30],
+      ["closing", "Closing costs ($)", 0, 100000000, 15000]
+    ];
+
+    for (const [id, title, min, max] of fields) {
+      const label = document.createElement("label");
+      label.htmlFor = id;
+      label.textContent = title;
+
+      const input = document.createElement("input");
+      input.id = id;
+      input.type = "number";
+      input.min = min;
+      input.max = max;
+      input.step = id === "term" ? "1" : "any";
+      input.required = true;
+
+      label.append(input);
+      el("fields").append(label);
+    }
+
+    const dollars = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 0
+    });
+
+    function underwrite(inputs, rentReduction = 0) {
+      const annualRent = inputs.rent * 12 * (1 - rentReduction / 100);
+      const collectedRent = annualRent * (1 - inputs.vacancy / 100);
+      const noi = collectedRent - inputs.expenses;
+
+      const loan = inputs.price * (1 - inputs.down / 100);
+      const monthlyRate = inputs.rate / 1200;
+      const months = inputs.term * 12;
+
+      let monthlyPayment = loan / months;
+
+      if (monthlyRate > 0) {
+        const factor = -Math.expm1(-months * Math.log1p(monthlyRate));
+        monthlyPayment = loan * monthlyRate / factor;
+      }
+
+      const debt = monthlyPayment * 12;
+      const cash = noi - debt;
+      const investedCash = inputs.price * inputs.down / 100 + inputs.closing;
+
+      return {
+        noi,
+        debt,
+        cash,
+        cap: 100 * noi / inputs.price,
+        coc: 100 * cash / investedCash
+      };
+    }
+
+    function readScenario() {
+      if (!el("assumptions-form").checkValidity()) return null;
+
+      const inputs = {};
+      for (const [id] of fields) {
+        inputs[id] = el(id).valueAsNumber;
+      }
+
+      const rentReduction = Number(el("shock").value);
+
+      return {
+        inputs,
+        rentReduction,
+        base: underwrite(inputs),
+        downside: underwrite(inputs, rentReduction)
+      };
+    }
+
+    const metrics = [
+      ["noi", "Net operating income"],
+      ["debt", "Annual debt service"],
+      ["cash", "Annual cash flow"],
+      ["cap", "Cap rate"],
+      ["coc", "Cash-on-cash"]
+    ];
+
+    let scenarioVersion = 0;
+
+    function updateResults() {
+      scenarioVersion++;
+      el("review").textContent = "";
+      el("shock-label").textContent = el("shock").value + "%";
+
+      const scenario = readScenario();
+      const results = el("results");
+      results.replaceChildren();
+
+      for (const [key, title] of metrics) {
+        const row = results.insertRow();
+        const heading = document.createElement("th");
+        heading.scope = "row";
+        heading.textContent = title;
+        row.append(heading);
+
+        for (const side of ["base", "downside"]) {
+          const cell = row.insertCell();
+
+          if (!scenario) {
+            cell.textContent = "—";
+          } else if (key === "cap" || key === "coc") {
+            cell.textContent = scenario[side][key].toFixed(2) + "%";
+          } else {
+            cell.textContent = dollars.format(scenario[side][key]);
+          }
+        }
+      }
+
+      if (scenario) {
+        const difference = scenario.base.cash - scenario.downside.cash;
+        el("insight").textContent =
+          "Annual cash flow falls by " + dollars.format(difference) +
+          " in the downside case.";
+      } else {
+        el("insight").textContent =
+          "Enter valid assumptions to calculate both scenarios.";
+      }
+    }
+
+    // Invalidate an older lookup when the address changes.
+    let lookupVersion = 0;
+
+    function clearLookup() {
+      lookupVersion++;
+      el("lookup-result").textContent = "";
+      el("lookup-button").disabled = false;
+    }
+
+    el("address").addEventListener("input", clearLookup);
+
+    el("lookup-form").addEventListener("submit", async event => {
+      event.preventDefault();
+
+      const address = el("address").value.trim();
+      const result = el("lookup-result");
+
+      if (address.length < 6) {
+        result.textContent = "Enter a street address, city, and state.";
+        return;
+      }
+
+      const thisLookup = ++lookupVersion;
+      el("lookup-button").disabled = true;
+      result.textContent = "Looking up the address with Census Geocoder…";
+
+      try {
+        const query = new URLSearchParams({ address });
+        const response = await fetch("/api/geocode?" + query, {
+          signal: AbortSignal.timeout(15000)
+        });
+
+        const contentType = response.headers.get("content-type") || "";
+
+        if (!contentType.includes("application/json")) {
+          throw new Error(
+            "Open the Vercel deployment to use the live address lookup."
+          );
+        }
+
+        const match = await response.json();
+
+        if (!response.ok) {
+          throw new Error(match.error || "Lookup failed. Please retry.");
+        }
+
+        if (thisLookup === lookupVersion) {
+          result.textContent = [
+            "Census match: " + match.address,
+            "Latitude: " + (match.latitude ?? "Unavailable"),
+            "Longitude: " + (match.longitude ?? "Unavailable"),
+            "Census tract: " + (match.tract ?? "Unavailable")
+          ].join("\n");
+        }
+      } catch (error) {
+        if (thisLookup === lookupVersion) {
+          result.textContent = error.name === "TimeoutError"
+            ? "The address lookup timed out. Please retry."
+            : error.message || "Address lookup unavailable. Please retry.";
+        }
+      } finally {
+        if (thisLookup === lookupVersion) {
+          el("lookup-button").disabled = false;
+        }
+      }
+    });
+
+    el("assumptions-form").addEventListener("submit", event => {
+      event.preventDefault();
+    });
+
+    el("assumptions-form").addEventListener("input", () => {
+      el("context").textContent = "Custom underwriting assumptions";
+      updateResults();
+    });
+
+    el("shock").addEventListener("input", updateResults);
+
+    function loadSample() {
+      for (const [id, title, min, max, sampleValue] of fields) {
+        el(id).value = sampleValue;
+      }
+
+      el("address").value = "";
+      clearLookup();
+      el("shock").value = 10;
+      el("context").textContent =
+        "Sample Boston duplex · fictional underwriting assumptions";
+
+      updateResults();
+    }
+
+    el("sample").addEventListener("click", loadSample);
+
+    el("memo").addEventListener("click", async () => {
+      const scenario = readScenario();
+      const review = el("review");
+
+      if (!scenario) {
+        el("assumptions-form").reportValidity();
+        return;
+      }
+
+      const key = el("key").value.trim();
+
+      if (!key) {
+        review.textContent = "Enter a personal OpenRouter key to run a review.";
+        el("key").focus();
+        return;
+      }
+
+      const thisScenario = scenarioVersion;
+      el("key").value = "";
+      el("memo").disabled = true;
+      review.textContent = "Preparing committee review…";
+
+      try {
+        const response = await fetch(
+          "https://openrouter.ai/api/v1/chat/completions",
+          {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + key,
+              "Content-Type": "application/json"
+            },
+            signal: AbortSignal.timeout(25000),
+            body: JSON.stringify({
+              model: "openrouter/free",
+              max_tokens: 350,
+              messages: [
+                {
+                  role: "system",
+                  content: [
+                    "Help a real estate student evaluate this rental.",
+                    "Compare the supplied annual cash flows.",
+                    "Identify one risk and one specific diligence question.",
+                    "Use only the supplied figures. Write three brief paragraphs."
+                  ].join(" ")
+                },
+                {
+                  role: "user",
+                  content: JSON.stringify(scenario)
+                }
+              ]
+            })
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error(
+            "Review failed (HTTP " + response.status +
+            "). Check your key or try again shortly."
+          );
+        }
+
+        const reply = await response.json();
+        const message = reply.choices?.[0]?.message?.content;
+
+        if (typeof message !== "string" || !message.trim()) {
+          throw new Error("The review was empty. Please retry.");
+        }
+
+        if (thisScenario === scenarioVersion) {
+          review.textContent = message;
+        }
+      } catch (error) {
+        if (thisScenario === scenarioVersion) {
+          review.textContent = error.name === "TimeoutError"
+            ? "The AI review timed out. Please retry."
+            : error.message || "The review is unavailable. Please retry.";
+        }
+      } finally {
+        el("memo").disabled = false;
+      }
+    });
+
+    loadSample();
+  </script>
+</body>
+</html>
