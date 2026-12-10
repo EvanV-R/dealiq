@@ -389,6 +389,7 @@
             "Longitude: " + (match.longitude ?? "Unavailable"),
             "Census tract: " + (match.tract ?? "Unavailable")
           ].join("\n");
+          showNeighborhoodRent(match.tract, thisLookup);
         }
       } catch (error) {
         if (thisLookup === lookupVersion) {
@@ -564,6 +565,49 @@
       panel.textContent = error.name === "TimeoutError"
         ? "RentCast timed out. Please retry."
         : error.message || "RentCast is unavailable.";
+    }
+  }
+}
+async function showNeighborhoodRent(tract, requestVersion) {
+  const result = el("lookup-result");
+
+  // Keeping this inside the Census result means editing the address
+  // automatically clears the neighborhood data with the old match.
+  const detail = document.createElement("span");
+  result.append(detail);
+
+  if (!tract) {
+    detail.textContent = "\nNeighborhood rent unavailable: no census tract matched.";
+    return;
+  }
+
+  detail.textContent = "\nLooking up neighborhood rent…";
+
+  try {
+    const query = new URLSearchParams({ tract });
+    const response = await fetch("/api/neighborhood?" + query, {
+      signal: AbortSignal.timeout(15000)
+    });
+
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error("Open the latest Vercel deployment to view neighborhood rent.");
+    }
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || "Neighborhood lookup failed. Please retry.");
+    }
+
+    if (requestVersion !== lookupVersion) return;
+
+    detail.textContent =
+      `\n\nNeighborhood median gross rent: ${dollars.format(data.medianRent)}/month` +
+      `\nSource: US Census ACS, ${data.period} · ${data.area}` +
+      "\nThis is a tract-wide benchmark. Your calculator uses total rent for all units.";
+  } catch (error) {
+    if (requestVersion === lookupVersion) {
+      detail.textContent = "\nNeighborhood rent unavailable. " + error.message;
     }
   }
 }
