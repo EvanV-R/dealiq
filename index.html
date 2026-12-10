@@ -612,5 +612,37 @@ async function showNeighborhoodRent(tract, requestVersion) {
   }
 }
   </script>
-</body>
+<script>
+  async function showMortgageBenchmark() {
+    const rateInput = document.getElementById("rate");
+    if (!rateInput) return;
+
+    const note = document.createElement("small");
+    note.id = "mortgage-benchmark";
+    note.style.display = "block";
+    note.style.marginTop = "6px";
+    note.textContent = "Loading mortgage benchmark…";
+    rateInput.insertAdjacentElement("afterend", note);
+    rateInput.setAttribute("aria-describedby", note.id);
+
+    try {
+      const response = await fetch("/api/mortgage-rate");
+      if (!response.ok) throw new Error("Rate lookup failed");
+
+      const { rate, date } = await response.json();
+      if (!Number.isFinite(rate) || !date) {
+        throw new Error("Incomplete rate data");
+      }
+
+      note.textContent =
+        `US 30-year fixed average: ${rate.toFixed(2)}% as of ${date} ` +
+        `(Freddie Mac via FRED).`;
+    } catch {
+      note.textContent =
+        "Mortgage benchmark unavailable. You can still enter your own rate.";
+    }
+  }
+
+  showMortgageBenchmark();
+</script></body>
 </html>
