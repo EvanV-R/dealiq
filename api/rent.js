@@ -58,7 +58,9 @@ module.exports = async function rent(req, res) {
       estimatedRent: data.rent ?? null,
       comparables: comps.slice(0, 3).map(comp => ({
         address: comp.formattedAddress ?? "Address unavailable",
-        askingRent: comp.price ?? null
+        askingRent: comp.price ?? null,
+        latitude: comp.latitude ?? null,
+        longitude: comp.longitude ?? null
       }))
     });
   } catch {

@@ -89,6 +89,16 @@
     .lookup-controls input { flex: 1; min-width: 0; margin: 0; }
     .lookup-controls button { white-space: nowrap; }
 
+    #property-map { margin: 16px 0 0; }
+    #map-image img {
+      display: block;
+      width: 100%;
+      max-width: 800px;
+      height: auto;
+      border-radius: 7px;
+    }
+    #map-status { margin: 8px 0; }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -101,8 +111,21 @@
     td:last-child { color: #845013; }
     output { color: #125948; }
     #shock { accent-color: #125948; }
-    #review, #lookup-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    #review, #lookup-result {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
     #lookup-result:empty, #review:empty { display: none; }
+    #rent-evidence { white-space: pre-line; }
+
+    #mortgage-benchmark {
+      display: block;
+      margin-top: 6px;
+      font-weight: 400;
+      color: #425b67;
+    }
 
     @media (max-width: 760px) {
       .grid { display: block; }
@@ -124,6 +147,7 @@
       <h1>Investment workspace</h1>
       <button id="sample" type="button">Load sample deal</button>
     </div>
+
     <p id="context">Enter a property or explore the fictional sample deal.</p>
 
     <section aria-labelledby="lookup-heading">
@@ -145,13 +169,20 @@
       </form>
 
       <p id="lookup-result" role="status"></p>
-      <div id="rent-evidence" role="status" style="white-space: pre-line;"></div>
+      <div id="rent-evidence" role="status"></div>
+
+      <div id="property-map" hidden>
+        <button type="button" id="show-map">Show map</button>
+        <p id="map-status" role="status"></p>
+        <div id="map-image"></div>
+      </div>
     </section>
 
     <div class="grid">
       <section>
         <h2>Deal assumptions</h2>
         <p>Enter total monthly rent for all units. Annual operating expenses exclude mortgage payments.</p>
+
         <form id="assumptions-form">
           <div id="fields"></div>
         </form>
@@ -176,6 +207,7 @@
           <label for="shock">Downside rent reduction</label>
           <output id="shock-label" for="shock">10%</output>
         </h3>
+
         <input id="shock" type="range" min="0" max="50" value="10">
         <p id="insight" aria-live="polite"></p>
       </section>
@@ -236,6 +268,36 @@
       currency: "USD",
       maximumFractionDigits: 0
     });
+
+    async function showMortgageBenchmark() {
+      const rateInput = el("rate");
+      const note = document.createElement("small");
+      note.id = "mortgage-benchmark";
+      note.textContent = "Loading mortgage benchmark…";
+      rateInput.insertAdjacentElement("afterend", note);
+      rateInput.setAttribute("aria-describedby", note.id);
+
+      try {
+        const response = await fetch("/api/mortgage-rate", {
+          signal: AbortSignal.timeout(12000)
+        });
+
+        if (!response.ok) throw new Error("Rate lookup failed");
+
+        const { rate, date } = await response.json();
+
+        if (!Number.isFinite(rate) || !date) {
+          throw new Error("Incomplete mortgage rate data");
+        }
+
+        note.textContent =
+          `US 30-year fixed average: ${rate.toFixed(2)}% as of ${date} ` +
+          `(Freddie Mac via FRED).`;
+      } catch {
+        note.textContent =
+          "Mortgage benchmark unavailable. You can still enter your own rate.";
+      }
+    }
 
     function underwrite(inputs, rentReduction = 0) {
       const annualRent = inputs.rent * 12 * (1 - rentReduction / 100);
@@ -334,14 +396,215 @@
       }
     }
 
-    // Invalidate an older lookup when the address changes.
+    // An earlier lookup must never overwrite a newly entered address.
     let lookupVersion = 0;
+    let propertyPoint = null;
+    let rentalPoints = [];
+
+    function mapPoint(place) {
+      if (!place) return null;
+
+      const coordinates = [place.longitude, place.latitude];
+      for (const value of coordinates) {
+        if (typeof value !== "number" &&
+            !(typeof value === "string" && value.trim() !== "")) {
+          return null;
+        }
+      }
+
+      const longitude = Number(place.longitude);
+      const latitude = Number(place.latitude);
+
+      if (!Number.isFinite(longitude) || !Number.isFinite(latitude) ||
+          Math.abs(longitude) > 180 || Math.abs(latitude) > 85) {
+        return null;
+      }
+
+      return longitude.toFixed(5) + "," + latitude.toFixed(5);
+    }
 
     function clearLookup() {
       lookupVersion++;
+      propertyPoint = null;
+      rentalPoints = [];
+
+      el("property-map").hidden = true;
+      el("show-map").hidden = false;
+      el("show-map").disabled = false;
+      el("map-status").textContent = "";
+      el("map-image").replaceChildren();
+
       el("lookup-result").textContent = "";
       el("rent-evidence").textContent = "";
       el("lookup-button").disabled = false;
+    }
+
+    el("show-map").addEventListener("click", async () => {
+      if (!propertyPoint) return;
+
+      const version = lookupVersion;
+      const button = el("show-map");
+      button.disabled = true;
+      el("map-status").textContent = "Loading property map…";
+
+      try {
+        const response = await fetch("/api/map-config", {
+          signal: AbortSignal.timeout(8000)
+        });
+
+        if (!response.ok) throw new Error("Map configuration unavailable");
+
+        const { publicToken } = await response.json();
+        if (version !== lookupVersion) return;
+
+        if (!publicToken?.startsWith("pk.")) {
+          throw new Error("Missing public map token");
+        }
+
+        const pins = rentalPoints.map(point => "pin-s+b35a25(" + point + ")");
+        pins.push("pin-l+125948(" + propertyPoint + ")");
+
+        const view = rentalPoints.some(point => point !== propertyPoint)
+          ? "auto"
+          : propertyPoint + ",14";
+
+        const url = new URL(
+          "https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/" +
+          pins.join(",") + "/" + view + "/800x400"
+        );
+        url.searchParams.set("access_token", publicToken);
+
+        const image = new Image();
+        image.alt =
+          "Map of " + el("address").value.trim() +
+          " and nearby rental listings with available coordinates";
+        image.src = url.href;
+        await image.decode();
+
+        if (version !== lookupVersion) return;
+
+        el("map-image").replaceChildren(image);
+        el("map-status").textContent = rentalPoints.length
+          ? "Green pin: property. Orange pins: nearby rentals. Listings at the same address may overlap."
+          : "Green pin: property. Nearby rental coordinates were unavailable.";
+        button.hidden = true;
+      } catch {
+        if (version !== lookupVersion) return;
+
+        el("map-status").textContent =
+          "Map unavailable. Select Show map to retry.";
+        button.disabled = false;
+      }
+    });
+
+    async function showRentEvidence(address, requestVersion) {
+      const panel = el("rent-evidence");
+      panel.textContent = "Looking up RentCast estimates and nearby listings…";
+
+      try {
+        const query = new URLSearchParams({ address });
+        const response = await fetch("/api/rent?" + query, {
+          signal: AbortSignal.timeout(16000)
+        });
+
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+          throw new Error("Open the Vercel deployment to use RentCast.");
+        }
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "RentCast lookup failed. Please retry.");
+        }
+
+        if (requestVersion !== lookupVersion) return;
+
+        const comps = Array.isArray(data.comparables) ? data.comparables : [];
+        rentalPoints = comps.map(mapPoint).filter(Boolean);
+
+        const estimatedRent = Number.isFinite(data.estimatedRent)
+          ? dollars.format(data.estimatedRent) + " per month"
+          : "Unavailable";
+
+        const lines = [
+          "RentCast estimated rent: " + estimatedRent,
+          "",
+          "Nearby rental listings"
+        ];
+
+        for (const comp of comps) {
+          const price = Number.isFinite(comp.askingRent)
+            ? dollars.format(comp.askingRent) + "/month"
+            : "Asking rent unavailable";
+
+          lines.push(comp.address + " · " + price);
+        }
+
+        if (comps.length === 0) {
+          lines.push("No comparable listings returned.");
+        }
+
+        lines.push(
+          "",
+          "Check whether each listing covers one unit or the whole property."
+        );
+
+        panel.textContent = lines.join("\n");
+      } catch (error) {
+        if (requestVersion !== lookupVersion) return;
+
+        panel.textContent = error.name === "TimeoutError"
+          ? "RentCast timed out. Please retry."
+          : error.message || "RentCast is unavailable.";
+      }
+    }
+
+    async function showNeighborhoodRent(tract, requestVersion) {
+      const detail = document.createElement("span");
+      el("lookup-result").append(detail);
+
+      if (!tract) {
+        detail.textContent =
+          "\nNeighborhood rent unavailable: no census tract matched.";
+        return;
+      }
+
+      detail.textContent = "\nLooking up neighborhood rent…";
+
+      try {
+        const query = new URLSearchParams({ tract });
+        const response = await fetch("/api/neighborhood?" + query, {
+          signal: AbortSignal.timeout(15000)
+        });
+
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+          throw new Error("Open the Vercel deployment to view neighborhood rent.");
+        }
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Neighborhood lookup failed. Please retry.");
+        }
+
+        if (requestVersion !== lookupVersion) return;
+
+        if (!Number.isFinite(data.medianRent) || data.medianRent < 0) {
+          detail.textContent = "\nNeighborhood median gross rent is unavailable for this tract.";
+          return;
+        }
+
+        detail.textContent =
+          `\n\nNeighborhood median gross rent: ${dollars.format(data.medianRent)}/month` +
+          `\nSource: US Census ACS, ${data.period} · ${data.area}` +
+          "\nThis is a tract-wide benchmark. Your calculator uses total rent for all units.";
+      } catch (error) {
+        if (requestVersion === lookupVersion) {
+          detail.textContent = "\nNeighborhood rent unavailable. " + error.message;
+        }
+      }
     }
 
     el("address").addEventListener("input", clearLookup);
@@ -357,8 +620,10 @@
         return;
       }
 
-      const thisLookup = ++lookupVersion;
-      showRentEvidence(address, thisLookup);
+      clearLookup();
+      const thisLookup = lookupVersion;
+      const rentReady = showRentEvidence(address, thisLookup);
+
       el("lookup-button").disabled = true;
       result.textContent = "Looking up the address with Census Geocoder…";
 
@@ -369,11 +634,8 @@
         });
 
         const contentType = response.headers.get("content-type") || "";
-
         if (!contentType.includes("application/json")) {
-          throw new Error(
-            "Open the Vercel deployment to use the live address lookup."
-          );
+          throw new Error("Open the Vercel deployment to use the live address lookup.");
         }
 
         const match = await response.json();
@@ -389,6 +651,8 @@
             "Longitude: " + (match.longitude ?? "Unavailable"),
             "Census tract: " + (match.tract ?? "Unavailable")
           ].join("\n");
+
+          propertyPoint = mapPoint(match);
           showNeighborhoodRent(match.tract, thisLookup);
         }
       } catch (error) {
@@ -398,7 +662,10 @@
             : error.message || "Address lookup unavailable. Please retry.";
         }
       } finally {
+        await rentReady;
+
         if (thisLookup === lookupVersion) {
+          el("property-map").hidden = !propertyPoint;
           el("lookup-button").disabled = false;
         }
       }
@@ -514,135 +781,7 @@
     });
 
     loadSample();
-    async function showRentEvidence(address, requestVersion) {
-  const panel = el("rent-evidence");
-  panel.textContent = "Looking up RentCast estimates and nearby listings…";
-
-  try {
-    const query = new URLSearchParams({ address });
-    const response = await fetch("/api/rent?" + query, {
-      signal: AbortSignal.timeout(16000)
-    });
-
-    const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("application/json")) {
-      throw new Error("Open the latest Vercel deployment to use RentCast.");
-    }
-
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error || "RentCast lookup failed. Please retry.");
-    }
-
-    if (requestVersion !== lookupVersion) return;
-
-    const estimatedRent = Number.isFinite(data.estimatedRent)
-      ? dollars.format(data.estimatedRent) + " per month"
-      : "Unavailable";
-
-    const lines = [
-      "RentCast estimated rent: " + estimatedRent,
-      "",
-      "Nearby rental listings"
-    ];
-
-    for (const comp of data.comparables) {
-      const price = Number.isFinite(comp.askingRent)
-        ? dollars.format(comp.askingRent) + "/month"
-        : "Asking rent unavailable";
-
-      lines.push(comp.address + " · " + price);
-    }
-
-    if (data.comparables.length === 0) {
-      lines.push("No comparable listings returned.");
-    }
-
-    lines.push("", "Check whether each listing covers one unit or the whole property.");
-    panel.textContent = lines.join("\n");
-  } catch (error) {
-    if (requestVersion === lookupVersion) {
-      panel.textContent = error.name === "TimeoutError"
-        ? "RentCast timed out. Please retry."
-        : error.message || "RentCast is unavailable.";
-    }
-  }
-}
-async function showNeighborhoodRent(tract, requestVersion) {
-  const result = el("lookup-result");
-
-  // Keeping this inside the Census result means editing the address
-  // automatically clears the neighborhood data with the old match.
-  const detail = document.createElement("span");
-  result.append(detail);
-
-  if (!tract) {
-    detail.textContent = "\nNeighborhood rent unavailable: no census tract matched.";
-    return;
-  }
-
-  detail.textContent = "\nLooking up neighborhood rent…";
-
-  try {
-    const query = new URLSearchParams({ tract });
-    const response = await fetch("/api/neighborhood?" + query, {
-      signal: AbortSignal.timeout(15000)
-    });
-
-    const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("application/json")) {
-      throw new Error("Open the latest Vercel deployment to view neighborhood rent.");
-    }
-
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error || "Neighborhood lookup failed. Please retry.");
-    }
-
-    if (requestVersion !== lookupVersion) return;
-
-    detail.textContent =
-      `\n\nNeighborhood median gross rent: ${dollars.format(data.medianRent)}/month` +
-      `\nSource: US Census ACS, ${data.period} · ${data.area}` +
-      "\nThis is a tract-wide benchmark. Your calculator uses total rent for all units.";
-  } catch (error) {
-    if (requestVersion === lookupVersion) {
-      detail.textContent = "\nNeighborhood rent unavailable. " + error.message;
-    }
-  }
-}
+    showMortgageBenchmark();
   </script>
-<script>
-  async function showMortgageBenchmark() {
-    const rateInput = document.getElementById("rate");
-    if (!rateInput) return;
-
-    const note = document.createElement("small");
-    note.id = "mortgage-benchmark";
-    note.style.display = "block";
-    note.style.marginTop = "6px";
-    note.textContent = "Loading mortgage benchmark…";
-    rateInput.insertAdjacentElement("afterend", note);
-    rateInput.setAttribute("aria-describedby", note.id);
-
-    try {
-      const response = await fetch("/api/mortgage-rate");
-      if (!response.ok) throw new Error("Rate lookup failed");
-
-      const { rate, date } = await response.json();
-      if (!Number.isFinite(rate) || !date) {
-        throw new Error("Incomplete rate data");
-      }
-
-      note.textContent =
-        `US 30-year fixed average: ${rate.toFixed(2)}% as of ${date} ` +
-        `(Freddie Mac via FRED).`;
-    } catch {
-      note.textContent =
-        "Mortgage benchmark unavailable. You can still enter your own rate.";
-    }
-  }
-
-  showMortgageBenchmark();
-</script></body>
+</body>
 </html>
