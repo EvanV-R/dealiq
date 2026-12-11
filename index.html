@@ -97,6 +97,7 @@
       height: auto;
       border-radius: 7px;
     }
+
     #map-status { margin: 8px 0; }
 
     table {
@@ -213,19 +214,11 @@
       </section>
     </div>
 
-    <section>
-      <h2>Investment committee</h2>
+    <section aria-labelledby="committee-heading">
+      <h2 id="committee-heading">Investment committee</h2>
       <p>Request a review of your cash flow, downside risk, and one question to investigate.</p>
-
-      <label for="key">Personal OpenRouter API key</label>
-      <input
-        id="key"
-        type="password"
-        autocomplete="off"
-        placeholder="Used for this request only"
-      >
-
       <p>Your scenario is sent to OpenRouter when you request a review.</p>
+
       <button id="memo" type="button">Generate AI review</button>
       <p id="review" role="status"></p>
     </section>
@@ -234,7 +227,7 @@
   <script>
     const el = id => document.getElementById(id);
 
-    // Each field has an ID, label, minimum, maximum, and sample value.
+    // ID, label, minimum, maximum, and fictional sample value.
     const fields = [
       ["price", "Purchase price ($)", 1, 1000000000, 650000],
       ["rent", "Total monthly rent ($)", 0, 10000000, 5500],
@@ -247,6 +240,8 @@
     ];
 
     for (const [id, title, min, max] of fields) {
+      const wrapper = document.createElement("div");
+
       const label = document.createElement("label");
       label.htmlFor = id;
       label.textContent = title;
@@ -259,8 +254,8 @@
       input.step = id === "term" ? "1" : "any";
       input.required = true;
 
-      label.append(input);
-      el("fields").append(label);
+      wrapper.append(label, input);
+      el("fields").append(wrapper);
     }
 
     const dollars = new Intl.NumberFormat("en-US", {
@@ -332,6 +327,7 @@
       if (!el("assumptions-form").checkValidity()) return null;
 
       const inputs = {};
+
       for (const [id] of fields) {
         inputs[id] = el(id).valueAsNumber;
       }
@@ -396,7 +392,7 @@
       }
     }
 
-    // An earlier lookup must never overwrite a newly entered address.
+    // Ignore old results when someone edits the address during a lookup.
     let lookupVersion = 0;
     let propertyPoint = null;
     let rentalPoints = [];
@@ -404,8 +400,7 @@
     function mapPoint(place) {
       if (!place) return null;
 
-      const coordinates = [place.longitude, place.latitude];
-      for (const value of coordinates) {
+      for (const value of [place.longitude, place.latitude]) {
         if (typeof value !== "number" &&
             !(typeof value === "string" && value.trim() !== "")) {
           return null;
@@ -490,9 +485,7 @@
         button.hidden = true;
       } catch {
         if (version !== lookupVersion) return;
-
-        el("map-status").textContent =
-          "Map unavailable. Select Show map to retry.";
+        el("map-status").textContent = "Map unavailable. Select Show map to retry.";
         button.disabled = false;
       }
     });
@@ -592,7 +585,8 @@
         if (requestVersion !== lookupVersion) return;
 
         if (!Number.isFinite(data.medianRent) || data.medianRent < 0) {
-          detail.textContent = "\nNeighborhood median gross rent is unavailable for this tract.";
+          detail.textContent =
+            "\nNeighborhood median gross rent is unavailable for this tract.";
           return;
         }
 
@@ -621,6 +615,7 @@
       }
 
       clearLookup();
+
       const thisLookup = lookupVersion;
       const rentReady = showRentEvidence(address, thisLookup);
 
@@ -683,7 +678,7 @@
     el("shock").addEventListener("input", updateResults);
 
     function loadSample() {
-      for (const [id, title, min, max, sampleValue] of fields) {
+      for (const [id, , , , sampleValue] of fields) {
         el(id).value = sampleValue;
       }
 
@@ -698,85 +693,56 @@
 
     el("sample").addEventListener("click", loadSample);
 
+    // The browser sends only the scenario to DealIQ's own backend.
     el("memo").addEventListener("click", async () => {
       const scenario = readScenario();
-      const review = el("review");
 
       if (!scenario) {
         el("assumptions-form").reportValidity();
         return;
       }
 
-      const key = el("key").value.trim();
+      const button = el("memo");
+      const review = el("review");
+      const version = scenarioVersion;
 
-      if (!key) {
-        review.textContent = "Enter a personal OpenRouter key to run a review.";
-        el("key").focus();
-        return;
-      }
-
-      const thisScenario = scenarioVersion;
-      el("key").value = "";
-      el("memo").disabled = true;
-      review.textContent = "Preparing committee review…";
+      button.disabled = true;
+      review.textContent = "Reviewing your base and downside scenarios…";
 
       try {
-        const response = await fetch(
-          "https://openrouter.ai/api/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              Authorization: "Bearer " + key,
-              "Content-Type": "application/json"
-            },
-            signal: AbortSignal.timeout(25000),
-            body: JSON.stringify({
-              model: "openrouter/free",
-              max_tokens: 350,
-              messages: [
-                {
-                  role: "system",
-                  content: [
-                    "Help a real estate student evaluate this rental.",
-                    "Compare the supplied annual cash flows.",
-                    "Identify one risk and one specific diligence question.",
-                    "Use only the supplied figures. Write three brief paragraphs."
-                  ].join(" ")
-                },
-                {
-                  role: "user",
-                  content: JSON.stringify(scenario)
-                }
-              ]
-            })
-          }
-        );
+        const response = await fetch("/api/review", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(scenario),
+          signal: AbortSignal.timeout(35000)
+        });
+
+        const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(
-            "Review failed (HTTP " + response.status +
-            "). Check your key or try again shortly."
-          );
+          throw new Error(data.error || "The review is unavailable. Please retry.");
         }
 
-        const reply = await response.json();
-        const message = reply.choices?.[0]?.message?.content;
-
-        if (typeof message !== "string" || !message.trim()) {
-          throw new Error("The review was empty. Please retry.");
+        if (typeof data.review !== "string" || !data.review.trim()) {
+          throw new Error("The review came back empty. Please retry.");
         }
 
-        if (thisScenario === scenarioVersion) {
-          review.textContent = message;
+        if (version === scenarioVersion) {
+          review.textContent = data.review.trim();
         }
       } catch (error) {
-        if (thisScenario === scenarioVersion) {
-          review.textContent = error.name === "TimeoutError"
-            ? "The AI review timed out. Please retry."
-            : error.message || "The review is unavailable. Please retry.";
+        if (version === scenarioVersion) {
+          if (error.name === "TimeoutError") {
+            review.textContent = "The review took too long. Please retry.";
+          } else if (error instanceof TypeError || error instanceof SyntaxError) {
+            review.textContent =
+              "DealIQ could not reach the review service. Please retry.";
+          } else {
+            review.textContent = error.message;
+          }
         }
       } finally {
-        el("memo").disabled = false;
+        button.disabled = false;
       }
     });
 
