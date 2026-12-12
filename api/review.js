@@ -86,7 +86,7 @@ module.exports = async function review(req, res) {
           Authorization: `Bearer ${key}`,
           "Content-Type": "application/json"
         },
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(50000),
         body: JSON.stringify({
           model: "openrouter/free",
           max_tokens: 1500,
