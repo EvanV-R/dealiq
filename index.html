@@ -6,12 +6,23 @@
   <title>DealIQ | Investment Workspace</title>
 
   <style>
+    :root {
+      --ink: #132d35;
+      --muted: #49616a;
+      --navy: #112e39;
+      --mint: #a5edcb;
+      --green: #17624e;
+      --line: #cbd8d3;
+    }
+
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
 
     body {
       margin: 0;
-      background: #eef2f4;
-      color: #152b37;
+      min-height: 100vh;
+      background: #f2f4ef;
+      color: var(--ink);
       font: 16px/1.5 system-ui, sans-serif;
     }
 
@@ -19,77 +30,150 @@
       display: flex;
       align-items: center;
       gap: 22px;
-      padding: 18px max(5vw, 24px);
-      background: #102c39;
-      color: white;
+      min-height: 72px;
+      padding: 12px max(5vw, calc((100vw - 1180px) / 2));
+      background: var(--navy);
+      color: #fff;
+      border-bottom: 4px solid var(--mint);
     }
 
-    header strong { font-size: 30px; letter-spacing: -2px; }
-    header span { color: #80e4ba; }
-    header small { letter-spacing: .18em; }
+    header strong {
+      font-size: 34px;
+      letter-spacing: -2.5px;
+    }
+
+    header span { color: var(--mint); }
+
+    header small {
+      padding-left: 18px;
+      border-left: 1px solid #59747b;
+      color: #c2d8d5;
+      font-size: 11px;
+      letter-spacing: .17em;
+    }
 
     main {
-      max-width: 1160px;
+      max-width: 1220px;
       margin: auto;
-      padding: 30px 20px 60px;
+      padding: 30px 24px 56px;
     }
 
-    .top, .grid { display: flex; gap: 18px; }
-    .top { align-items: center; justify-content: space-between; }
-    .grid > section { flex: 1; min-width: 0; }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
 
     h1 {
-      margin: 10px 0;
-      font: clamp(34px, 5vw, 58px)/1.1 Georgia, serif;
+      margin: 0;
+      font: 700 clamp(36px, 5vw, 66px)/1.03 Georgia, serif;
+      letter-spacing: -.045em;
     }
 
-    h2 { margin: 0 0 14px; font: 30px Georgia, serif; }
-    p { color: #425b67; }
+    h2 {
+      margin: 0 0 10px;
+      font: 700 clamp(24px, 2.8vw, 34px)/1.1 Georgia, serif;
+      letter-spacing: -.035em;
+    }
+
+    p { color: var(--muted); }
+    #context { margin: 10px 0 24px; }
 
     section {
-      margin: 14px 0;
-      padding: clamp(16px, 3vw, 30px);
-      border: 1px solid #cbd5da;
-      border-radius: 12px;
+      min-width: 0;
+      padding: clamp(20px, 2.5vw, 32px);
+      border: 1px solid var(--line);
+      border-radius: 16px;
       background: white;
+      box-shadow: 0 3px 10px rgb(20 46 46 / 4%);
     }
 
-    label { display: block; font-size: 14px; font-weight: 600; }
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+    }
 
     input {
       width: 100%;
-      margin-top: 4px;
-      padding: 10px;
-      border: 1px solid #a9bbc1;
-      border-radius: 5px;
+      min-width: 0;
       color: inherit;
       font: inherit;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      margin-top: 4px;
+      padding: 10px;
+      border: 1px solid #b9cbc2;
+      border-radius: 7px;
+      background: #f8faf7;
+    }
+
+    input[type="number"] {
+      font-size: 17px;
+      font-variant-numeric: tabular-nums;
     }
 
     button {
       padding: 12px 18px;
       border: 0;
       border-radius: 7px;
-      background: #125948;
+      background: var(--green);
       color: white;
       font: inherit;
+      font-weight: 650;
       cursor: pointer;
     }
 
+    button:hover:not(:disabled) { background: #104d3d; }
     button:disabled { opacity: .65; cursor: wait; }
-    :focus-visible { outline: 3px solid #2377ab; outline-offset: 3px; }
 
-    #fields {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
+    :focus-visible {
+      outline: 3px solid #2377ab;
+      outline-offset: 3px;
     }
 
-    .lookup-controls { display: flex; align-items: stretch; gap: 10px; }
-    .lookup-controls input { flex: 1; min-width: 0; margin: 0; }
+    #sample {
+      border: 1px solid #9eb7ab;
+      background: white;
+      color: #174b3d;
+      white-space: nowrap;
+    }
+
+    #sample:hover { background: #e4f3ea; }
+
+    .lookup {
+      padding-block: 22px;
+      border-left: 5px solid var(--green);
+    }
+
+    .lookup h2 {
+      font: 700 21px/1.2 system-ui, sans-serif;
+      letter-spacing: -.025em;
+    }
+
+    .lookup-controls {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .lookup-controls input { flex: 1; margin: 0; }
     .lookup-controls button { white-space: nowrap; }
 
-    #property-map { margin: 16px 0 0; }
+    #review, #lookup-result, #rent-evidence {
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+
+    #lookup-result:empty, #review:empty { display: none; }
+
+    #property-map { margin-top: 16px; }
+    #map-status { margin: 8px 0; }
+
     #map-image img {
       display: block;
       width: 100%;
@@ -98,75 +182,150 @@
       border-radius: 7px;
     }
 
-    #map-status { margin: 8px 0; }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      gap: 18px;
+      margin: 18px 0;
+      align-items: stretch;
     }
 
-    th, td { padding: 12px 3px; border-bottom: 1px solid #dde5e7; }
-    th:first-child { text-align: left; }
-    td:last-child { color: #845013; }
-    output { color: #125948; }
-    #shock { accent-color: #125948; }
-
-    #review, #lookup-result {
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
+    #fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px 14px;
     }
 
-    #lookup-result:empty, #review:empty { display: none; }
-    #rent-evidence { white-space: pre-line; }
+    #fields label { color: #36534b; }
 
     #mortgage-benchmark {
       display: block;
       margin-top: 6px;
       font-weight: 400;
-      color: #425b67;
+      color: var(--muted);
+    }
+
+    .comparison {
+      border: 1px solid var(--navy);
+      background: var(--navy);
+      color: #f4faf6;
+      box-shadow: none;
+    }
+
+    .comparison h2 { color: white; }
+    .comparison p { color: #c7dcd9; }
+
+    table {
+      width: 100%;
+      margin: 20px 0;
+      border-collapse: separate;
+      border-spacing: 0;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid #36535c;
+    }
+
+    th:first-child { text-align: left; }
+
+    thead th {
+      color: #bbd1ce;
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: .045em;
+      text-transform: uppercase;
+    }
+
+    tbody th { font-weight: 550; }
+    tbody td { color: #f4faf6; white-space: nowrap; }
+    tbody td:last-child { color: #ffdaa0; }
+
+    .cash-flow-row > * {
+      padding: 14px 8px;
+      border: 0;
+      background: var(--mint);
+      color: #10382b;
+      font-weight: 750;
+    }
+
+    .cash-flow-row th { border-radius: 7px 0 0 7px; }
+
+    .cash-flow-row td:last-child {
+      border-radius: 0 7px 7px 0;
+      color: #10382b;
+    }
+
+    .slider-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 22px 0 6px;
+    }
+
+    #shock-label {
+      padding: 2px 10px;
+      border-radius: 6px;
+      background: #244c50;
+      color: #baf4d6;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #shock {
+      margin: 0;
+      accent-color: var(--mint);
+      cursor: pointer;
+    }
+
+    #insight { margin: 8px 0 0; }
+
+    .committee {
+      border-top: 4px solid var(--green);
+      background: #f9fcf8;
+    }
+
+    #review:not(:empty) {
+      margin-bottom: 0;
+      padding: 16px 18px;
+      border-left: 3px solid var(--green);
+      background: #eaf3ec;
+      color: var(--ink);
+      white-space: pre-wrap;
     }
 
     @media (max-width: 760px) {
-      .grid { display: block; }
-      .top { flex-direction: column; align-items: flex-start; }
+      header {
+        min-height: 60px;
+        padding: 10px 16px;
+      }
+
+      main { padding: 22px 14px 40px; }
+
+      .top {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
       .lookup-controls { flex-direction: column; }
-      header small { font-size: 12px; }
+
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      section { padding: 18px; }
+
+      th, td, .cash-flow-row > * { padding-inline: 5px; }
     }
-    /* Give the workspace more contrast and emphasize the cash-flow result. */
-body {
-  background: linear-gradient(135deg, #e6f1ed 0%, #f3f5f4 55%, #e9eff4 100%);
-  min-height: 100vh;
-}
 
-header {
-  background: linear-gradient(105deg, #102c39, #145746);
-  border-bottom: 3px solid #80e4ba;
-}
-
-section {
-  box-shadow: 0 6px 18px rgba(16, 44, 57, .07);
-}
-
-.grid > section:nth-child(2) {
-  border-top: 4px solid #18735b;
-}
-
-#results tr:nth-child(3) {
-  background: #e3f4ec;
-  font-weight: 700;
-}
-
-#results tr:nth-child(3) > * {
-  padding: 14px 6px;
-  border-top: 1px solid #a7cebb;
-  border-bottom: 1px solid #a7cebb;
-}
-
-button:hover:not(:disabled) {
-  background: #0d493b;
-}
+    @media (max-width: 400px) {
+      table { font-size: 14px; }
+      #fields { gap: 12px 8px; }
+    }
   </style>
 </head>
 
@@ -184,11 +343,12 @@ button:hover:not(:disabled) {
 
     <p id="context">Enter a property or explore the fictional sample deal.</p>
 
-    <section aria-labelledby="lookup-heading">
+    <section class="lookup" aria-labelledby="lookup-heading">
       <h2 id="lookup-heading">Property lookup</h2>
 
       <form id="lookup-form">
         <label for="address">US property address</label>
+
         <div class="lookup-controls">
           <input
             id="address"
@@ -206,27 +366,30 @@ button:hover:not(:disabled) {
       <div id="rent-evidence" role="status"></div>
 
       <div id="property-map" hidden>
-        <button type="button" id="show-map">Show map</button>
+        <button id="show-map" type="button">Show map</button>
         <p id="map-status" role="status"></p>
         <div id="map-image"></div>
       </div>
     </section>
 
     <div class="grid">
-      <section>
-        <h2>Deal assumptions</h2>
-        <p>Enter total monthly rent for all units. Annual operating expenses exclude mortgage payments.</p>
+      <section aria-labelledby="assumptions-heading">
+        <h2 id="assumptions-heading">Deal assumptions</h2>
+        <p>
+          Enter total monthly rent for all units. Annual operating expenses
+          exclude mortgage payments.
+        </p>
 
         <form id="assumptions-form">
           <div id="fields"></div>
         </form>
       </section>
 
-      <section>
-        <h2>Scenario comparison</h2>
+      <section class="comparison" aria-labelledby="comparison-heading">
+        <h2 id="comparison-heading">Scenario comparison</h2>
         <p>Compare your expected first year with a lower-rent scenario.</p>
 
-        <table>
+        <table aria-label="First-year rental property scenarios">
           <thead>
             <tr>
               <th scope="col">Metric</th>
@@ -237,17 +400,17 @@ button:hover:not(:disabled) {
           <tbody id="results"></tbody>
         </table>
 
-        <h3>
+        <div class="slider-heading">
           <label for="shock">Downside rent reduction</label>
           <output id="shock-label" for="shock">10%</output>
-        </h3>
+        </div>
 
-        <input id="shock" type="range" min="0" max="50" value="10">
+        <input id="shock" type="range" min="0" max="50" step="1" value="10">
         <p id="insight" aria-live="polite"></p>
       </section>
     </div>
 
-    <section aria-labelledby="committee-heading">
+    <section class="committee" aria-labelledby="committee-heading">
       <h2 id="committee-heading">Investment committee</h2>
       <p>Request a review of your cash flow, downside risk, and one question to investigate.</p>
       <p>Your scenario is sent to OpenRouter when you request a review.</p>
@@ -259,6 +422,12 @@ button:hover:not(:disabled) {
 
   <script>
     const el = id => document.getElementById(id);
+
+    const dollars = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 0
+    });
 
     // ID, label, minimum, maximum, and fictional sample value.
     const fields = [
@@ -291,15 +460,10 @@ button:hover:not(:disabled) {
       el("fields").append(wrapper);
     }
 
-    const dollars = new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0
-    });
-
     async function showMortgageBenchmark() {
       const rateInput = el("rate");
       const note = document.createElement("small");
+
       note.id = "mortgage-benchmark";
       note.textContent = "Loading mortgage benchmark…";
       rateInput.insertAdjacentElement("afterend", note);
@@ -310,12 +474,12 @@ button:hover:not(:disabled) {
           signal: AbortSignal.timeout(12000)
         });
 
-        if (!response.ok) throw new Error("Rate lookup failed");
+        if (!response.ok) throw new Error("Mortgage rate lookup failed.");
 
         const { rate, date } = await response.json();
 
         if (!Number.isFinite(rate) || !date) {
-          throw new Error("Incomplete mortgage rate data");
+          throw new Error("Incomplete mortgage rate data.");
         }
 
         note.textContent =
@@ -335,7 +499,6 @@ button:hover:not(:disabled) {
       const loan = inputs.price * (1 - inputs.down / 100);
       const monthlyRate = inputs.rate / 1200;
       const months = inputs.term * 12;
-
       let monthlyPayment = loan / months;
 
       if (monthlyRate > 0) {
@@ -360,7 +523,6 @@ button:hover:not(:disabled) {
       if (!el("assumptions-form").checkValidity()) return null;
 
       const inputs = {};
-
       for (const [id] of fields) {
         inputs[id] = el(id).valueAsNumber;
       }
@@ -396,6 +558,8 @@ button:hover:not(:disabled) {
 
       for (const [key, title] of metrics) {
         const row = results.insertRow();
+        if (key === "cash") row.className = "cash-flow-row";
+
         const heading = document.createElement("th");
         heading.scope = "row";
         heading.textContent = title;
@@ -425,7 +589,6 @@ button:hover:not(:disabled) {
       }
     }
 
-    // Ignore old results when someone edits the address during a lookup.
     let lookupVersion = 0;
     let propertyPoint = null;
     let rentalPoints = [];
@@ -452,19 +615,20 @@ button:hover:not(:disabled) {
     }
 
     function clearLookup() {
+      // Stop late results from an earlier address appearing under a new one.
       lookupVersion++;
       propertyPoint = null;
       rentalPoints = [];
+
+      el("lookup-result").textContent = "";
+      el("rent-evidence").textContent = "";
+      el("lookup-button").disabled = false;
 
       el("property-map").hidden = true;
       el("show-map").hidden = false;
       el("show-map").disabled = false;
       el("map-status").textContent = "";
       el("map-image").replaceChildren();
-
-      el("lookup-result").textContent = "";
-      el("rent-evidence").textContent = "";
-      el("lookup-button").disabled = false;
     }
 
     el("show-map").addEventListener("click", async () => {
@@ -480,13 +644,13 @@ button:hover:not(:disabled) {
           signal: AbortSignal.timeout(8000)
         });
 
-        if (!response.ok) throw new Error("Map configuration unavailable");
+        if (!response.ok) throw new Error("Map configuration unavailable.");
 
         const { publicToken } = await response.json();
         if (version !== lookupVersion) return;
 
         if (!publicToken?.startsWith("pk.")) {
-          throw new Error("Missing public map token");
+          throw new Error("Missing public map token.");
         }
 
         const pins = rentalPoints.map(point => "pin-s+b35a25(" + point + ")");
@@ -505,7 +669,7 @@ button:hover:not(:disabled) {
         const image = new Image();
         image.alt =
           "Map of " + el("address").value.trim() +
-          " and nearby rental listings with available coordinates";
+          " and nearby rentals with available coordinates";
         image.src = url.href;
         await image.decode();
 
@@ -648,7 +812,6 @@ button:hover:not(:disabled) {
       }
 
       clearLookup();
-
       const thisLookup = lookupVersion;
       const rentReady = showRentEvidence(address, thisLookup);
 
@@ -691,7 +854,6 @@ button:hover:not(:disabled) {
         }
       } finally {
         await rentReady;
-
         if (thisLookup === lookupVersion) {
           el("property-map").hidden = !propertyPoint;
           el("lookup-button").disabled = false;
@@ -720,13 +882,11 @@ button:hover:not(:disabled) {
       el("shock").value = 10;
       el("context").textContent =
         "Sample Boston duplex · fictional underwriting assumptions";
-
       updateResults();
     }
 
     el("sample").addEventListener("click", loadSample);
 
-    // The browser sends only the scenario to DealIQ's own backend.
     el("memo").addEventListener("click", async () => {
       const scenario = readScenario();
 
