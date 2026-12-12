@@ -131,8 +131,18 @@ max_tokens: 300,
     }
 
     if (!response.ok) {
+      const details = await response.json().catch(() => null);
+      const message = details?.error?.message;
+
+      console.error("OpenRouter review request failed", {
+        status: response.status,
+        message: typeof message === "string"
+          ? message.slice(0, 300)
+          : "No error details returned"
+      });
+
       return res.status(502).json({
-        error: "OpenRouter could not complete the review. Please try again later."
+        error: `OpenRouter returned HTTP ${response.status}. Check the DealIQ runtime log for details.`
       });
     }
 
