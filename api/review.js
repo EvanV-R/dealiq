@@ -89,7 +89,7 @@ module.exports = async function review(req, res) {
         signal: AbortSignal.timeout(25000),
         body: JSON.stringify({
           model: "openrouter/free",
-          max_tokens: 450,
+          max_tokens: 1500,
           messages: [
             {
               role: "system",
