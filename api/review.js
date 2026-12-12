@@ -149,9 +149,28 @@ max_tokens: 300,
     const message = data.choices?.[0]?.message?.content;
 
     if (typeof message !== "string" || !message.trim()) {
-      return res.status(502).json({
-        error: "The AI returned an empty review. Please try again."
+      console.warn("OpenRouter returned no review text", {
+        model: data.model,
+        finishReason: data.choices?.[0]?.finish_reason,
+        completionTokens: data.usage?.completion_tokens
       });
+
+      const dollars = new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 0
+      });
+
+      const summary = [
+        "Calculator summary (AI review unavailable)",
+        `Base annual cash flow is ${dollars.format(deal.base.cash)}. ` +
+          `With a ${rentReduction}% rent reduction, annual cash flow is ` +
+          `${dollars.format(deal.downside.cash)}.`,
+        "Question to investigate: What do recent signed leases support " +
+          "for monthly rent across all units?"
+      ].join("\n\n");
+
+      return res.status(200).json({ review: summary });
     }
 
     return res.status(200).json({ review: message.trim() });
