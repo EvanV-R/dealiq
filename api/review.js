@@ -1,3 +1,51 @@
+async function fetchReviewWithBackup(url, options) {
+  const firstResponse = await fetch(url, options);
+
+  // OpenRouter already handles provider errors using the models list.
+  if (!firstResponse.ok) return firstResponse;
+
+  // Read a copy so the existing handler can still read the original.
+  const firstData = await firstResponse.clone().json();
+  const firstText = firstData.choices?.[0]?.message?.content;
+
+  if (typeof firstText === "string" && firstText.trim()) {
+    return firstResponse;
+  }
+
+  // A successful response with empty content needs an explicit second try.
+  const payload = JSON.parse(options.body);
+  const servedProvider = firstData.model?.split("/")[0];
+  const backup = payload.models?.find(
+    model => model.split("/")[0] !== servedProvider
+  );
+
+  if (!servedProvider || !backup || options.signal.aborted) {
+    return firstResponse;
+  }
+
+  const { models, ...backupPayload } = payload;
+  backupPayload.model = backup;
+
+  try {
+    const secondResponse = await fetch(url, {
+      ...options,
+      body: JSON.stringify(backupPayload)
+    });
+
+    if (!secondResponse.ok) return firstResponse;
+
+    const secondData = await secondResponse.clone().json();
+    const secondText = secondData.choices?.[0]?.message?.content;
+
+    if (typeof secondText === "string" && secondText.trim()) {
+      return secondResponse;
+    }
+  } catch {
+    // The original empty response still triggers the labeled calculator summary.
+  }
+
+  return firstResponse;
+}
 module.exports = async function review(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
@@ -78,7 +126,7 @@ module.exports = async function review(req, res) {
   }
 
   try {
-    const response = await fetch(
+    const response = await fetchReviewWithBackup(
       "https://openrouter.ai/api/v1/chat/completions",
       {
         method: "POST",
