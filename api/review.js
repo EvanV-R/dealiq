@@ -89,7 +89,7 @@ module.exports = async function review(req, res) {
         signal: AbortSignal.timeout(50000),
         body: JSON.stringify({
          model: "liquid/lfm-3-1.7b:free",
-max_tokens: 300,
+max_tokens: 1200,
           messages: [
             {
               role: "system",
