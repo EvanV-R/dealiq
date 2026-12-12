@@ -88,8 +88,7 @@ module.exports = async function review(req, res) {
         },
         signal: AbortSignal.timeout(50000),
         body: JSON.stringify({
-         model: "recursive/flint-v1.1:free",
-reasoning: { enabled: false },
+         model: "liquid/lfm-3-1.7b:free",
 max_tokens: 300,
           messages: [
             {
