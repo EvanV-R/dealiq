@@ -88,14 +88,15 @@ module.exports = async function review(req, res) {
         },
         signal: AbortSignal.timeout(50000),
         body: JSON.stringify({
-          model: "openrouter/free",
-          max_tokens: 1500,
+         model: "recursive/flint-v1.1:free",
+reasoning: { enabled: false },
+max_tokens: 300,
           messages: [
             {
               role: "system",
               content: [
                 "Write a brief rental-property review for a real estate student.",
-                "Use three short paragraphs and plain English.",
+                "Write exactly three short sentences, under 75 words total, in plain English.",
                 "First, compare base and downside annual cash flow in dollars.",
                 "Then explain one risk using the supplied assumptions.",
                 "Finish with one specific question the student should investigate.",
