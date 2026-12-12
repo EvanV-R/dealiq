@@ -134,6 +134,39 @@
       .lookup-controls { flex-direction: column; }
       header small { font-size: 12px; }
     }
+    /* Give the workspace more contrast and emphasize the cash-flow result. */
+body {
+  background: linear-gradient(135deg, #e6f1ed 0%, #f3f5f4 55%, #e9eff4 100%);
+  min-height: 100vh;
+}
+
+header {
+  background: linear-gradient(105deg, #102c39, #145746);
+  border-bottom: 3px solid #80e4ba;
+}
+
+section {
+  box-shadow: 0 6px 18px rgba(16, 44, 57, .07);
+}
+
+.grid > section:nth-child(2) {
+  border-top: 4px solid #18735b;
+}
+
+#results tr:nth-child(3) {
+  background: #e3f4ec;
+  font-weight: 700;
+}
+
+#results tr:nth-child(3) > * {
+  padding: 14px 6px;
+  border-top: 1px solid #a7cebb;
+  border-bottom: 1px solid #a7cebb;
+}
+
+button:hover:not(:disabled) {
+  background: #0d493b;
+}
   </style>
 </head>
 
